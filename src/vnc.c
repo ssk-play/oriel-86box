@@ -20,6 +20,13 @@
 #include <string.h>
 #include <wchar.h>
 #include <rfb/rfb.h>
+#ifndef _WIN32
+#    include <pthread.h>
+#    include <sys/socket.h>
+#    include <sys/stat.h>
+#    include <sys/un.h>
+#    include <unistd.h>
+#endif
 #define HAVE_STDARG_H
 #include <86box/86box.h>
 #include <86box/device.h>
@@ -126,7 +133,9 @@ vnc_clientgone(UNUSED(rfbClientPtr cl))
         plat_mouse_capture(0);
 #endif
 
-        runctl_pause(RUN_PAUSE_REMOTE);
+        /* Oriel: the machine runs whether or not anyone looks at it. */
+        if (getenv("ORIEL_VNC_SOCKET") == NULL)
+            runctl_pause(RUN_PAUSE_REMOTE);
     }
 }
 
@@ -193,6 +202,51 @@ vnc_blit(int x, int y, int w, int h, int monitor_index)
         rfbMarkRectAsModified(rfb, 0, 0, allowedX, allowedY);
 }
 
+#ifndef _WIN32
+/* Oriel: clients reach the screen through a UNIX socket ($ORIEL_VNC_SOCKET, owner only) instead of a
+   TCP port: each connection accepted there is handed to the VNC server as a new client. */
+static void *
+vnc_unix_listen(void *arg)
+{
+    int listener = (int) (intptr_t) arg;
+
+    for (;;) {
+        int client = accept(listener, NULL, NULL);
+        if (client < 0)
+            continue;
+        rfbClientPtr cl = rfbNewClient(rfb, client);
+        if (cl != NULL)
+            rfbStartOnHoldClient(cl);
+    }
+    return NULL;
+}
+
+static int
+vnc_unix_start(const char *path)
+{
+    struct sockaddr_un addr;
+    pthread_t          thread;
+    int                listener = socket(AF_UNIX, SOCK_STREAM, 0);
+
+    if (listener < 0 || strlen(path) >= sizeof(addr.sun_path))
+        return 0;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    strcpy(addr.sun_path, path);
+    unlink(path);
+    mode_t mask = umask(0077);
+    int    bound = bind(listener, (struct sockaddr *) &addr, sizeof(addr));
+    umask(mask);
+    if (bound < 0 || listen(listener, 4) < 0) {
+        close(listener);
+        return 0;
+    }
+    pthread_create(&thread, NULL, vnc_unix_listen, (void *) (intptr_t) listener);
+    pthread_detach(thread);
+    return 1;
+}
+#endif
+
 /* Initialize VNC for operation. */
 int
 vnc_init(UNUSED(void *arg))
@@ -211,7 +265,8 @@ vnc_init(UNUSED(void *arg))
         32, 32, 0, 1, 255, 255, 255, 16, 8, 0, 0, 0
     };
 
-    runctl_pause(RUN_PAUSE_REMOTE);
+    if (getenv("ORIEL_VNC_SOCKET") == NULL)
+        runctl_pause(RUN_PAUSE_REMOTE);
     cgapal_rebuild_monitor(0);
 
     if (rfb == NULL) {
@@ -235,9 +290,23 @@ vnc_init(UNUSED(void *arg))
         rfb->width  = allowedX;
         rfb->height = allowedY;
 
+#ifndef _WIN32
+        const char *unix_path = getenv("ORIEL_VNC_SOCKET");
+        if (unix_path != NULL) {
+            /* No TCP port at all. */
+            rfb->autoPort = FALSE;
+            rfb->port     = 0;
+            rfb->ipv6port = 0;
+        }
+#endif
+
         rfbInitServer(rfb);
 
         rfbRunEventLoop(rfb, -1, TRUE);
+#ifndef _WIN32
+        if (unix_path != NULL && !vnc_unix_start(unix_path))
+            vnc_log("VNC: could not listen on %s\n", unix_path);
+#endif
     }
 
     /* Set up our BLIT handlers. */

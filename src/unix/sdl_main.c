@@ -31,6 +31,8 @@
 
 #include <86box/fs_name.h>
 #include <86box/86box.h>
+#include <stdlib.h>
+#include <86box/vnc.h>
 #include <86box/keyboard.h>
 #include <86box/mouse.h>
 #include <86box/plat.h>
@@ -356,7 +358,11 @@ main(int argc, char **argv)
     if (start_in_fullscreen)
         video_fullscreen = 1;
 
-    sdl_initho();
+    /* Oriel: no window; the screen goes out over VNC on a UNIX socket (vnc.c). */
+    if (getenv("ORIEL_VNC_SOCKET") != NULL)
+        vnc_init(NULL);
+    else
+        sdl_initho();
 
     /* Fire up the machine. */
     pc_reset_hard_init();
