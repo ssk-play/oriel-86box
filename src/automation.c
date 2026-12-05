@@ -2622,6 +2622,10 @@ handle_request(char *line)
         }
     } else if (!strcmp(argv[0], "log") && (argc <= 3)) {
         cmd_log(argc, argv);
+    } else if (!strcmp(argv[0], "mute") && (argc == 2) && (!strcmp(argv[1], "on") || !strcmp(argv[1], "off"))) {
+        /* The sound backend reads it for every block it plays. */
+        sound_muted = !strcmp(argv[1], "on");
+        respond_ok_time();
     } else if (!strcmp(argv[0], "media") && (argc == 3) && !strcmp(argv[1], "remove")) {
         cmd_media_remove(argv[2]);
     } else if (!strcmp(argv[0], "fdd") && (argc >= 3)) {
