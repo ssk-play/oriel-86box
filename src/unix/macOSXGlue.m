@@ -26,6 +26,11 @@ getDefaultROMPath(char *Path)
     // app's bundle ID to it to specify the final directory.
     if (appSupportDir) {
         NSString *appBundleID = [[NSBundle mainBundle] bundleIdentifier];
+        /* Oriel runs the engine outside a bundle and always passes -R: nothing to make here. */
+        if (appBundleID == nil) {
+            Path[0] = 0;
+            return;
+        }
         appDirectory          = [appSupportDir URLByAppendingPathComponent:appBundleID];
         appDirectory          = [appDirectory URLByAppendingPathComponent:@"roms"];
     }
