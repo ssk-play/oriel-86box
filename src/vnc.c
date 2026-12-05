@@ -26,6 +26,9 @@
 #    include <sys/stat.h>
 #    include <sys/un.h>
 #    include <unistd.h>
+#    include <fcntl.h>
+#    include <stdatomic.h>
+#    include <sys/mman.h>
 #endif
 #define HAVE_STDARG_H
 #include <86box/86box.h>
@@ -182,6 +185,95 @@ vnc_display(rfbClientPtr cl)
     }
 }
 
+#ifndef _WIN32
+/* Oriel: the screen also goes into shared memory ($ORIEL_FRAME_FILE), where Oriel's GPU reads it with
+   no copy and no VNC encoding. Three pictures take turns, so the one Oriel reads is never being
+   written; a picture the same as the last one is not published at all.
+
+   Layout (little endian): a 16 KB header, then the slots, each VNC_MAX_X * 4 bytes per row.
+     0 magic 'ORF1'   4 bytes per row   8 slots   12 first slot's offset   16 bytes per slot
+    20 latest slot (written before seq)   24 seq, +1 per published picture (0: none yet)
+    32 width and height of each slot's picture, 8 bytes per slot */
+#    define FRAME_SLOTS  3
+#    define FRAME_HEADER 16384
+#    define FRAME_STRIDE (VNC_MAX_X * 4)
+#    define FRAME_SLOT   ((size_t) FRAME_STRIDE * VNC_MAX_Y)
+
+typedef struct {
+    uint32_t          magic;
+    uint32_t          stride;
+    uint32_t          slots;
+    uint32_t          slot_offset;
+    uint32_t          slot_size;
+    _Atomic uint32_t  latest;
+    _Atomic uint32_t  seq;
+    uint32_t          reserved;
+    uint32_t          size[FRAME_SLOTS][2];
+} frame_header_t;
+
+static frame_header_t *frame = NULL;
+
+static uint8_t *
+frame_slot(uint32_t slot)
+{
+    return (uint8_t *) frame + FRAME_HEADER + slot * FRAME_SLOT;
+}
+
+static void
+frame_publish(int x, int y, int w, int h)
+{
+    uint32_t latest = atomic_load_explicit(&frame->latest, memory_order_relaxed);
+    int      same   = atomic_load_explicit(&frame->seq, memory_order_relaxed) != 0
+        && frame->size[latest][0] == (uint32_t) w && frame->size[latest][1] == (uint32_t) h;
+
+    for (int row = 0; same && row < h; ++row)
+        same = memcmp(frame_slot(latest) + row * FRAME_STRIDE, &(buffer32->line[y + row][x]), w * 4) == 0;
+    if (same)
+        return;
+
+    uint32_t next = (latest + 1) % FRAME_SLOTS;
+    for (int row = 0; row < h; ++row)
+        memcpy(frame_slot(next) + row * FRAME_STRIDE, &(buffer32->line[y + row][x]), w * 4);
+    frame->size[next][0] = w;
+    frame->size[next][1] = h;
+    atomic_store_explicit(&frame->latest, next, memory_order_release);
+    atomic_fetch_add_explicit(&frame->seq, 1, memory_order_release);
+}
+
+/* Made under another name and renamed when ready: whoever sees the file sees its header filled in. */
+static void
+frame_start(const char *path)
+{
+    char   temporary[1024];
+    size_t length = FRAME_HEADER + FRAME_SLOTS * FRAME_SLOT;
+
+    snprintf(temporary, sizeof(temporary), "%s.new", path);
+    int file = open(temporary, O_RDWR | O_CREAT | O_TRUNC, 0600);
+    if (file < 0)
+        return;
+    void *memory = MAP_FAILED;
+    if (ftruncate(file, (off_t) length) == 0)
+        memory = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED, file, 0);
+    close(file);
+    if (memory == MAP_FAILED) {
+        unlink(temporary);
+        return;
+    }
+    frame_header_t *header = memory;
+    header->magic       = 0x3146524F; /* 'ORF1' */
+    header->stride      = FRAME_STRIDE;
+    header->slots       = FRAME_SLOTS;
+    header->slot_offset = FRAME_HEADER;
+    header->slot_size   = (uint32_t) FRAME_SLOT;
+    if (rename(temporary, path) != 0) {
+        munmap(memory, length);
+        unlink(temporary);
+        return;
+    }
+    frame = header;
+}
+#endif
+
 static void
 vnc_blit(int x, int y, int w, int h, int monitor_index)
 {
@@ -189,6 +281,16 @@ vnc_blit(int x, int y, int w, int h, int monitor_index)
         video_blit_complete_monitor(monitor_index);
         return;
     }
+
+#ifndef _WIN32
+    if (frame != NULL) {
+        frame_publish(x, y, w, h);
+        if (clients == 0) {
+            video_blit_complete_monitor(monitor_index);
+            return;
+        }
+    }
+#endif
 
     for (int row = 0; row < h; ++row)
         video_copy(&(((uint8_t *) rfb->frameBuffer)[row * 2048 * sizeof(uint32_t)]), &(buffer32->line[y + row][x]), w * sizeof(uint32_t));
@@ -306,6 +408,9 @@ vnc_init(UNUSED(void *arg))
 #ifndef _WIN32
         if (unix_path != NULL && !vnc_unix_start(unix_path))
             vnc_log("VNC: could not listen on %s\n", unix_path);
+        const char *frame_path = getenv("ORIEL_FRAME_FILE");
+        if (frame_path != NULL)
+            frame_start(frame_path);
 #endif
     }
 
