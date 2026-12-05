@@ -200,7 +200,10 @@ main_thread_pass(void)
     /* If needed, handle a screen resize. */
     if (atomic_load(&doresize_monitors[0]) && !video_fullscreen && !is_quit) {
 
-        if (vid_resize & 2)
+        /* No window: the screen's size goes to the VNC clients. */
+        if (getenv("ORIEL_VNC_SOCKET") != NULL)
+            vnc_resize(scrnsz_x, scrnsz_y);
+        else if (vid_resize & 2)
             plat_resize(fixed_size_x, fixed_size_y, 0);
         else
             plat_resize(scrnsz_x, scrnsz_y, 0);
