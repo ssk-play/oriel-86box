@@ -174,14 +174,40 @@ joystick_get_axis(int joystick_nr, int mapping)
         return plat_joystick_state[joystick_nr].a[plat_joystick_state[joystick_nr].axis[mapping].id];
 }
 
+/* Set by the automation line: the first platform joystick is the host's, not SDL's. */
+static volatile int joy_auto, joy_auto_x, joy_auto_y, joy_auto_buttons;
+
+void
+joystick_automation_set(int x, int y, int buttons)
+{
+    joy_auto_x       = (x < -32767) ? -32767 : ((x > 32767) ? 32767 : x);
+    joy_auto_y       = (y < -32767) ? -32767 : ((y > 32767) ? 32767 : y);
+    joy_auto_buttons = buttons;
+    joy_auto         = 1;
+}
+
 void
 joystick_process(uint8_t gp)
 {
     if (!joystick_type[gp])
         return;
 
-    SDL_UpdateJoysticks();
-    for (int js = 0; js < joysticks_present; js++) {
+    if (joy_auto) {
+        plat_joystick_state_t *p = &plat_joystick_state[0];
+
+        p->nr_axes    = 2;
+        p->nr_buttons = 4;
+        p->nr_povs    = 0;
+        for (int i = 0; i < 4; i++) {
+            p->axis[i].id = i;
+            p->button[i].id = i;
+            p->b[i] = (joy_auto_buttons >> i) & 1;
+        }
+        p->a[0] = joy_auto_x;
+        p->a[1] = joy_auto_y;
+    } else
+        SDL_UpdateJoysticks();
+    for (int js = joy_auto ? joysticks_present : 0; js < joysticks_present; js++) {
         for (int axis_nr = 0; axis_nr < plat_joystick_state[js].nr_axes; axis_nr++)
             plat_joystick_state[js].a[axis_nr] = SDL_GetJoystickAxis(sdl_joy[js], axis_nr);
 

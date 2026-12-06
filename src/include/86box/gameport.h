@@ -157,6 +157,8 @@ extern int joystick_type[GAMEPORT_MAX];
 extern void joystick_init(void);
 extern void joystick_close(void);
 extern void joystick_process(uint8_t gp);
+/* The first joystick moved by the host over the automation line (-32767..32767, button bits). */
+extern void joystick_automation_set(int x, int y, int buttons);
 
 extern const char *joystick_get_name(int js);
 extern const char *joystick_get_internal_name(int js);

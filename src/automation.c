@@ -78,6 +78,7 @@ typedef int sock_t;
 #include <86box/mem.h>
 #include <86box/usb.h>
 #include <86box/mouse.h>
+#include <86box/gameport.h>
 #include <86box/path.h>
 #include <86box/pci.h>
 #include <86box/plat.h>
@@ -2296,6 +2297,11 @@ handle_request(char *line)
             mouse_input_mode = 0;
         mouse_scale(atoi(argv[1]), atoi(argv[2]));
         mouse_set_buttons_ex(atoi(argv[3]));
+        respond_ok_time();
+    } else if (!strcmp(argv[0], "joy") && (argc == 4)) {
+        /* joy <x> <y> <buttons>: the first joystick, -32767..32767 and button bits. From then
+           on the host's own game controllers are not read: the host sends what they do. */
+        joystick_automation_set(atoi(argv[1]), atoi(argv[2]), atoi(argv[3]));
         respond_ok_time();
     } else if (!strcmp(argv[0], "tablet") && ((argc == 4) || ((argc == 2) && !strcmp(argv[1], "out")))) {
         /* tablet <x> <y> <buttons>: the pen (or finger) at pixel x,y of the
