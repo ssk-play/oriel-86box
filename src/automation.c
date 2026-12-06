@@ -2639,6 +2639,15 @@ handle_request(char *line)
         /* The floppy drives' sounds: read every time a motor or a head moves. */
         fdd_sounds_enabled = !strcmp(argv[1], "on");
         respond_ok_time();
+    } else if (!strcmp(argv[0], "fddsound") && (argc == 3) && !strcmp(argv[1], "volume")) {
+        /* fddsound volume <0..800>: percent of the recordings' own loudness, from the next block on. */
+        int volume = atoi(argv[2]);
+        if ((volume < 0) || (volume > 800)) {
+            respond_error("volume is 0 to 800");
+        } else {
+            fdd_sounds_volume = volume;
+            respond_ok_time();
+        }
     } else if (!strcmp(argv[0], "media") && (argc == 3) && !strcmp(argv[1], "remove")) {
         cmd_media_remove(argv[2]);
     } else if (!strcmp(argv[0], "fdd") && (argc >= 3)) {

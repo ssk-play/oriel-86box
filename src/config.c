@@ -487,6 +487,9 @@ load_general(void)
     force_constant_mouse = ini_section_get_int(cat, "force_constant_mouse", 0);
     pause_on_sleep        = !!ini_section_get_int(cat, "pause_on_sleep", 1);
     fdd_sounds_enabled = ini_section_get_int(cat, "fdd_sounds_enabled", 1);
+    fdd_sounds_volume  = ini_section_get_int(cat, "fdd_sounds_volume", 100);
+    if ((fdd_sounds_volume < 0) || (fdd_sounds_volume > 800))
+        fdd_sounds_volume = 100;
 
     p = ini_section_get_string(cat, "uuid", NULL);
     if (p != NULL)

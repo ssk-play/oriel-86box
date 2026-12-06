@@ -1099,9 +1099,11 @@ fdd_audio_callback(int16_t *buffer, const int length)
                 }
             }
 
-            /* Mix this drive's audio into the buffer */
-            int16_buffer[i * 2]     = (int16_t) (int16_buffer[i * 2] + left_sample);
-            int16_buffer[i * 2 + 1] = (int16_t) (int16_buffer[i * 2 + 1] + right_sample);
+            /* Mix this drive's audio into the buffer, at the volume asked for */
+            int left  = int16_buffer[i * 2] + left_sample * fdd_sounds_volume / 100;
+            int right = int16_buffer[i * 2 + 1] + right_sample * fdd_sounds_volume / 100;
+            int16_buffer[i * 2]     = (int16_t) ((left > 32767) ? 32767 : ((left < -32768) ? -32768 : left));
+            int16_buffer[i * 2 + 1] = (int16_t) ((right > 32767) ? 32767 : ((right < -32768) ? -32768 : right));
         }
     }
 }

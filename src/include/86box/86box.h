@@ -286,6 +286,7 @@ extern char monitor_edid_path[1024];        /* (C) Path to custom EDID */
 extern int  color_scheme;                   /* (C) Color scheme of UI */
 extern char ui_style[64];                   /* (C) Qt style of UI, empty for the default */
 extern int fdd_sounds_enabled;              /* (C) Enable floppy drive sounds */
+extern int fdd_sounds_volume;               /* (C) Floppy drive sounds' volume, 0..800 % */
 
 extern int config_changed; /* config has changed */
 
