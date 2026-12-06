@@ -2295,6 +2295,9 @@ handle_request(char *line)
            time: this one is for the mouse. */
         if (mouse_both_enabled())
             mouse_input_mode = 0;
+        /* Mickeys as given: without a window to scale to, the screen's sizes would stretch them
+           (Hercules' 720 pixels across made 40 into 45). */
+        mouse_set_raw(1);
         mouse_scale(atoi(argv[1]), atoi(argv[2]));
         mouse_set_buttons_ex(atoi(argv[3]));
         respond_ok_time();
