@@ -116,6 +116,26 @@ indicator_init(void)
         slot_init(&net_slots[i], !network_is_connected(i), false);
 }
 
+/* Oriel: every hard disk access, counted before the check below drops the repeated ones. */
+static atomic_uint hdd_accesses;
+
+uint32_t
+indicator_hdd_accesses(void)
+{
+    return atomic_load_explicit(&hdd_accesses, memory_order_relaxed);
+}
+
+uint32_t
+indicator_floppy_motors(void)
+{
+    uint32_t motors = 0;
+
+    for (int i = 0; i < FDD_NUM; i++)
+        if (drives[i].motoron)
+            motors |= 1u << i;
+    return motors;
+}
+
 void
 indicator_set(indicator_kind_t kind, int index, uint32_t flags, int on)
 {
@@ -123,6 +143,9 @@ indicator_set(indicator_kind_t kind, int index, uint32_t flags, int on)
 
     if (!s)
         return;
+
+    if ((kind == IND_HDD) && on && (flags & IND_ACCESS))
+        atomic_fetch_add_explicit(&hdd_accesses, 1, memory_order_relaxed);
 
     /* Access is reported on every I/O; skip the write when nothing changes. */
     const uint32_t want = on ? flags : 0;

@@ -39,6 +39,7 @@
 #include <86box/plat.h>
 #include <86box/runctl.h>
 #include <86box/ui.h>
+#include <86box/indicator.h>
 #include <86box/vnc.h>
 #include <86box/version.h>
 
@@ -193,7 +194,9 @@ vnc_display(rfbClientPtr cl)
    Layout (little endian): a 16 KB header, then the slots, each VNC_MAX_X * 4 bytes per row.
      0 magic 'ORF1'   4 bytes per row   8 slots   12 first slot's offset   16 bytes per slot
     20 latest slot (written before seq)   24 seq, +1 per published picture (0: none yet)
-    32 width and height of each slot's picture, 8 bytes per slot */
+    32 width and height of each slot's picture, 8 bytes per slot
+    64 floppy drives whose motor is on, a bit each   68 hard disk accesses so far (both for the drive
+       lights, written with every picture whether or not it is new) */
 #    define FRAME_SLOTS  3
 #    define FRAME_HEADER 16384
 #    define FRAME_STRIDE (VNC_MAX_X * 4)
@@ -209,6 +212,9 @@ typedef struct {
     _Atomic uint32_t  seq;
     uint32_t          reserved;
     uint32_t          size[FRAME_SLOTS][2];
+    uint32_t          reserved2[2];
+    _Atomic uint32_t  floppy_motors;
+    _Atomic uint32_t  hdd_accesses;
 } frame_header_t;
 
 static frame_header_t *frame = NULL;
@@ -222,6 +228,9 @@ frame_slot(uint32_t slot)
 static void
 frame_publish(int x, int y, int w, int h)
 {
+    atomic_store_explicit(&frame->floppy_motors, indicator_floppy_motors(), memory_order_relaxed);
+    atomic_store_explicit(&frame->hdd_accesses, indicator_hdd_accesses(), memory_order_relaxed);
+
     uint32_t latest = atomic_load_explicit(&frame->latest, memory_order_relaxed);
     int      same   = atomic_load_explicit(&frame->seq, memory_order_relaxed) != 0
         && frame->size[latest][0] == (uint32_t) w && frame->size[latest][1] == (uint32_t) h;

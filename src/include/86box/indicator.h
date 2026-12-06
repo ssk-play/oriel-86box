@@ -112,6 +112,11 @@ extern uint32_t indicator_get(indicator_kind_t kind, int index);
  */
 extern uint32_t indicator_take(indicator_kind_t kind, int index, uint32_t flags);
 
+/* Oriel: what the drive lights on Oriel's control panel show (vnc.c puts them in the frame file).
+   A bit per floppy drive whose motor is on, and a count of hard disk accesses on any bus. */
+extern uint32_t indicator_floppy_motors(void);
+extern uint32_t indicator_hdd_accesses(void);
+
 #ifdef __cplusplus
 }
 #endif
