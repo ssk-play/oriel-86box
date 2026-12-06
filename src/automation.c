@@ -924,6 +924,13 @@ static aud_t    aud[I_MAX];
 static mutex_t *aud_mutex;
 static int16_t *aud_scratch;
 static int      aud_scratch_len;
+/* The floppy drives' sounds come on a stream of their own, from a thread that keeps to the clock rather
+   than to the machine: kept here until the main mix's next block, which takes them in, so that "main"
+   is all a recording needs. A fifth of a second at most: older sound is dropped. */
+#define FDD_MIX_FRAMES (SOUND_FREQ / 5)
+static int16_t  fdd_mix[FDD_MIX_FRAMES * 2];
+static uint32_t fdd_mix_start;
+static uint32_t fdd_mix_count;
 static int      aud_recording;
 static uint64_t aud_start_ms;
 static char     aud_dir[1024]; /* empty: record in memory only (audio pull) */
@@ -1013,6 +1020,33 @@ automation_audio(int src, const void *buf, int size)
         aud_scratch_len = size;
     }
     memcpy(aud_scratch, buf, size * sizeof(int16_t));
+
+    if ((src == I_FDD) && (rate == sound_stream_rate(I_NORMAL))) {
+        const int16_t *in = (const int16_t *) buf;
+
+        for (int i = 0; i < n; i++) {
+            uint32_t at;
+
+            if (fdd_mix_count == FDD_MIX_FRAMES) {
+                fdd_mix_start = (fdd_mix_start + 1) % FDD_MIX_FRAMES;
+                fdd_mix_count--;
+            }
+            at                  = (fdd_mix_start + fdd_mix_count) % FDD_MIX_FRAMES;
+            fdd_mix[at * 2]     = in[i * 2];
+            fdd_mix[at * 2 + 1] = in[i * 2 + 1];
+            fdd_mix_count++;
+        }
+    } else if ((src == I_NORMAL) && fdd_mix_count) {
+        for (int i = 0; (i < n) && fdd_mix_count; i++) {
+            for (int c = 0; c < 2; c++) {
+                int v = aud_scratch[i * 2 + c] + fdd_mix[fdd_mix_start * 2 + c];
+
+                aud_scratch[i * 2 + c] = (int16_t) ((v > 32767) ? 32767 : ((v < -32768) ? -32768 : v));
+            }
+            fdd_mix_start = (fdd_mix_start + 1) % FDD_MIX_FRAMES;
+            fdd_mix_count--;
+        }
+    }
 
     if (!a->ring || (a->rate != rate)) {
         if (a->open) {
