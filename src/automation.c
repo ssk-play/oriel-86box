@@ -2632,6 +2632,10 @@ handle_request(char *line)
         /* The sound backend reads it for every block it plays. */
         sound_muted = !strcmp(argv[1], "on");
         respond_ok_time();
+    } else if (!strcmp(argv[0], "fddsound") && (argc == 2) && (!strcmp(argv[1], "on") || !strcmp(argv[1], "off"))) {
+        /* The floppy drives' sounds: read every time a motor or a head moves. */
+        fdd_sounds_enabled = !strcmp(argv[1], "on");
+        respond_ok_time();
     } else if (!strcmp(argv[0], "media") && (argc == 3) && !strcmp(argv[1], "remove")) {
         cmd_media_remove(argv[2]);
     } else if (!strcmp(argv[0], "fdd") && (argc >= 3)) {

@@ -1764,10 +1764,9 @@ pc_init_modules(void)
 
     fdd_init();
     
-    if (fdd_sounds_enabled) {
-        fdd_audio_load_profiles();
-        fdd_audio_init();
-    }
+    /* Loaded even when off: the automation line's "fddsound" turns the sounds on while running. */
+    fdd_audio_load_profiles();
+    fdd_audio_init();
     
     hdd_audio_load_profiles();
     hdd_audio_init();

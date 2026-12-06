@@ -1418,8 +1418,7 @@ fdd_init(void)
         fdd_load(drv, drv->image_path);
     }
 
-    if (fdd_sounds_enabled)
-        fdd_audio_init();
+    fdd_audio_init();
 }
 
 void
