@@ -739,6 +739,7 @@ extern const device_t  deskpro386_device;
 extern int             machine_at_deskpro386_init(const machine_t *);
 extern int             machine_at_portableiii386_init(const machine_t *);
 extern int             machine_at_micronics386_init(const machine_t *);
+extern int             machine_at_oriel_init(const machine_t *);
 extern int             machine_at_micronics386px_init(const machine_t *);
 
 /* ACC 2168 */
