@@ -201,7 +201,7 @@ main_thread_pass(void)
     if (atomic_load(&doresize_monitors[0]) && !video_fullscreen && !is_quit) {
 
         /* No window: the screen's size goes to the VNC clients. */
-        if (getenv("ORIEL_VNC_SOCKET") != NULL)
+        if (oriel_headless())
             vnc_resize(scrnsz_x, scrnsz_y);
         else if (vid_resize & 2)
             plat_resize(fixed_size_x, fixed_size_y, 0);
@@ -361,8 +361,8 @@ main(int argc, char **argv)
     if (start_in_fullscreen)
         video_fullscreen = 1;
 
-    /* Oriel: no window; the screen goes out over VNC on a UNIX socket (vnc.c). */
-    if (getenv("ORIEL_VNC_SOCKET") != NULL)
+    /* Oriel: no window; the screen goes into shared memory and, on Unix, out over VNC (vnc.c). */
+    if (oriel_headless())
         vnc_init(NULL);
     else
         sdl_initho();

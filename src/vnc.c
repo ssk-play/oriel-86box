@@ -27,9 +27,11 @@
 #    include <sys/un.h>
 #    include <unistd.h>
 #    include <fcntl.h>
-#    include <stdatomic.h>
 #    include <sys/mman.h>
+#else
+#    include <windows.h>
 #endif
+#include <stdatomic.h>
 #define HAVE_STDARG_H
 #include <86box/86box.h>
 #include <86box/device.h>
@@ -38,6 +40,14 @@
 #include <86box/mouse.h>
 #include <86box/plat.h>
 #include <86box/runctl.h>
+
+/* Oriel runs 86Box without a window: the screen goes into shared memory ($ORIEL_FRAME_FILE) and, on Unix,
+   over VNC on a socket of its own ($ORIEL_VNC_SOCKET). */
+int
+oriel_headless(void)
+{
+    return getenv("ORIEL_VNC_SOCKET") != NULL || getenv("ORIEL_FRAME_FILE") != NULL;
+}
 #include <86box/ui.h>
 #include <86box/indicator.h>
 #include <86box/vnc.h>
@@ -138,7 +148,7 @@ vnc_clientgone(UNUSED(rfbClientPtr cl))
 #endif
 
         /* Oriel: the machine runs whether or not anyone looks at it. */
-        if (getenv("ORIEL_VNC_SOCKET") == NULL)
+        if (!oriel_headless())
             runctl_pause(RUN_PAUSE_REMOTE);
     }
 }
@@ -186,7 +196,6 @@ vnc_display(rfbClientPtr cl)
     }
 }
 
-#ifndef _WIN32
 /* Oriel: the screen also goes into shared memory ($ORIEL_FRAME_FILE), where Oriel's GPU reads it with
    no copy and no VNC encoding. Three pictures take turns, so the one Oriel reads is never being
    written; a picture the same as the last one is not published at all.
@@ -249,6 +258,38 @@ frame_publish(int x, int y, int w, int h)
     atomic_fetch_add_explicit(&frame->seq, 1, memory_order_release);
 }
 
+#ifdef _WIN32
+/* The file is mapped and left open by name only: the header's magic, written last, says it is ready. */
+static void
+frame_start(const char *path)
+{
+    size_t  length = FRAME_HEADER + FRAME_SLOTS * FRAME_SLOT;
+    wchar_t name[1024];
+
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, name, 1024))
+        return;
+    HANDLE file = CreateFileW(name, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return;
+    HANDLE mapping = CreateFileMappingW(file, NULL, PAGE_READWRITE, (DWORD) ((uint64_t) length >> 32), (DWORD) length, NULL);
+    CloseHandle(file);
+    if (mapping == NULL)
+        return;
+    void *memory = MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, length);
+    CloseHandle(mapping);
+    if (memory == NULL)
+        return;
+    frame_header_t *header = memory;
+    header->stride      = FRAME_STRIDE;
+    header->slots       = FRAME_SLOTS;
+    header->slot_offset = FRAME_HEADER;
+    header->slot_size   = (uint32_t) FRAME_SLOT;
+    atomic_thread_fence(memory_order_release);
+    header->magic = 0x3146524F; /* 'ORF1' */
+    frame         = header;
+}
+#else
 /* Made under another name and renamed when ready: whoever sees the file sees its header filled in. */
 static void
 frame_start(const char *path)
@@ -291,7 +332,6 @@ vnc_blit(int x, int y, int w, int h, int monitor_index)
         return;
     }
 
-#ifndef _WIN32
     if (frame != NULL) {
         frame_publish(x, y, w, h);
         if (clients == 0) {
@@ -299,7 +339,6 @@ vnc_blit(int x, int y, int w, int h, int monitor_index)
             return;
         }
     }
-#endif
 
     for (int row = 0; row < h; ++row)
         video_copy(&(((uint8_t *) rfb->frameBuffer)[row * 2048 * sizeof(uint32_t)]), &(buffer32->line[y + row][x]), w * sizeof(uint32_t));
@@ -376,7 +415,7 @@ vnc_init(UNUSED(void *arg))
         32, 32, 0, 1, 255, 255, 255, 16, 8, 0, 0, 0
     };
 
-    if (getenv("ORIEL_VNC_SOCKET") == NULL)
+    if (!oriel_headless())
         runctl_pause(RUN_PAUSE_REMOTE);
     cgapal_rebuild_monitor(0);
 
@@ -401,15 +440,13 @@ vnc_init(UNUSED(void *arg))
         rfb->width  = allowedX;
         rfb->height = allowedY;
 
-#ifndef _WIN32
         const char *unix_path = getenv("ORIEL_VNC_SOCKET");
-        if (unix_path != NULL) {
+        if (oriel_headless()) {
             /* No TCP port at all. */
             rfb->autoPort = FALSE;
             rfb->port     = 0;
             rfb->ipv6port = 0;
         }
-#endif
 
         rfbInitServer(rfb);
 
@@ -417,10 +454,12 @@ vnc_init(UNUSED(void *arg))
 #ifndef _WIN32
         if (unix_path != NULL && !vnc_unix_start(unix_path))
             vnc_log("VNC: could not listen on %s\n", unix_path);
+#else
+        (void) unix_path;
+#endif
         const char *frame_path = getenv("ORIEL_FRAME_FILE");
         if (frame_path != NULL)
             frame_start(frame_path);
-#endif
     }
 
     /* Set up our BLIT handlers. */

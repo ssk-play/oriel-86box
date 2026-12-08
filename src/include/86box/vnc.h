@@ -22,6 +22,8 @@ extern "C" {
 extern int  vnc_init(void *);
 extern void vnc_close(void);
 extern void vnc_resize(int x, int y);
+/* Oriel: no window, the screen in shared memory (and VNC on Unix). */
+extern int  oriel_headless(void);
 extern int  vnc_pause(void);
 
 extern void vnc_kbinput(int, int);
