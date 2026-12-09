@@ -275,6 +275,7 @@ int      color_scheme = 0;                                        /* (C) Color s
 char     ui_style[64] = { 0 };                                    /* (C) Qt style of UI, empty for the default */
 int      fdd_sounds_enabled = 1;                                  /* (C) Floppy drive sounds enabled */
 int      fdd_sounds_volume  = 100;                                /* (C) Floppy drive sounds' volume, 0..800 % */
+int      hdd_sounds_volume  = 100;                                /* (C) Hard disk sounds' volume, 0..800 % */
 int      is_new_808x = 0;                                         /* (C) Use the new 808x code. */
 
 int      gdbstub_port = 12345;                                    /* (C) The GDB stub port. */

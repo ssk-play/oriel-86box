@@ -2691,6 +2691,16 @@ handle_request(char *line)
             fdd_sounds_volume = volume;
             respond_ok_time();
         }
+    } else if (!strcmp(argv[0], "hddsound") && (argc == 3) && !strcmp(argv[1], "volume")) {
+        /* hddsound volume <0..800>: the hard disks' sounds, percent of the recordings' own loudness, from
+           the next block on. */
+        int volume = atoi(argv[2]);
+        if ((volume < 0) || (volume > 800)) {
+            respond_error("volume is 0 to 800");
+        } else {
+            hdd_sounds_volume = volume;
+            respond_ok_time();
+        }
     } else if (!strcmp(argv[0], "media") && (argc == 3) && !strcmp(argv[1], "remove")) {
         cmd_media_remove(argv[2]);
     } else if (!strcmp(argv[0], "fdd") && (argc >= 3)) {

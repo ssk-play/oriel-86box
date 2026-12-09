@@ -490,6 +490,9 @@ load_general(void)
     fdd_sounds_volume  = ini_section_get_int(cat, "fdd_sounds_volume", 100);
     if ((fdd_sounds_volume < 0) || (fdd_sounds_volume > 800))
         fdd_sounds_volume = 100;
+    hdd_sounds_volume  = ini_section_get_int(cat, "hdd_sounds_volume", 100);
+    if ((hdd_sounds_volume < 0) || (hdd_sounds_volume > 800))
+        hdd_sounds_volume = 100;
 
     p = ini_section_get_string(cat, "uuid", NULL);
     if (p != NULL)

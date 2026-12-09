@@ -836,4 +836,12 @@ hdd_audio_callback(int16_t *buffer, int length)
     for (int d = 0; d < active_drive_count; d++) {
         hdd_audio_process_drive_int16(&drive_states[d], buffer, frames_in_buffer);
     }
+
+    /* At the volume asked for */
+    if (hdd_sounds_volume != 100) {
+        for (int i = 0; i < length; i++) {
+            int v     = buffer[i] * hdd_sounds_volume / 100;
+            buffer[i] = (int16_t) ((v > 32767) ? 32767 : ((v < -32768) ? -32768 : v));
+        }
+    }
 }
