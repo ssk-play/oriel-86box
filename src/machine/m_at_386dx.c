@@ -52,41 +52,17 @@
 #include <86box/sound.h>
 
 /* ISA */
-/* Oriel's 386 and 486: plain AT boards (no chipset to set up) running SeaBIOS, an emulator's BIOS, which
-   reads the machine from the CMOS instead of looking for it: written here at every start. */
-static void
-machine_at_oriel_cmos(uint8_t reg, uint8_t val)
-{
-    outb(0x70, reg);
-    outb(0x71, val);
-}
-
-static uint8_t
-machine_at_oriel_floppy(int drive)
-{
-    const char *type = fdd_get_internal_name(fdd_get_type(&drives[drive]));
-
-    if (!strcmp(type, "525_1dd") || !strcmp(type, "525_2dd"))
-        return 1;
-    if (!strcmp(type, "525_2hd") || !strcmp(type, "525_2qd"))
-        return 2;
-    if (!strcmp(type, "35_1dd") || !strcmp(type, "35_2dd"))
-        return 3;
-    if (!strcmp(type, "35_2hd"))
-        return 4;
-    if (!strcmp(type, "35_2ed"))
-        return 5;
-    return 0;
-}
-
+/* Oriel's 386 and 486: plain AT boards (no chipset to set up) running Oriel's own BIOS (engine/86box/orielbios:
+   Sergey Kiselev's 8088 BIOS with what an AT adds, built for a 386 or a 486), which takes the machine from the
+   CMOS: Oriel writes it before every start. */
 int
 machine_at_oriel_init(const machine_t *model)
 {
-    int      ret;
-    uint32_t extended;
-    uint32_t above16;
+    int ret;
 
-    ret = bios_load_linear("roms/machines/oriel/seabios.bin", 0x000e0000, 131072, 0);
+    ret = bios_load_linear(strcmp(model->internal_name, "oriel486") ? "roms/machines/oriel/at386.bin"
+                                                                    : "roms/machines/oriel/at486.bin",
+                           0x000f0000, 65536, 0);
 
     if (bios_only || !ret)
         return ret;
@@ -97,29 +73,6 @@ machine_at_oriel_init(const machine_t *model)
 
     if (fdc_current[0] == FDC_INTERNAL)
         device_add(&fdc_at_device);
-
-    /* SeaBIOS keeps its variables beside its code: it runs from RAM holding a copy of the ROM, as on
-       QEMU's ISA PC. */
-    memcpy(ram + 0xe0000, rom, 0x20000);
-    mem_set_mem_state_both(0xe0000, 0x20000, MEM_READ_INTERNAL | MEM_WRITE_INTERNAL);
-
-    /* Memory above 1 MB in KB (up to 63 MB), and above 16 MB in 64 KB. */
-    extended = (mem_size > 1024) ? (mem_size - 1024) : 0;
-    if (extended > 0xfc00)
-        extended = 0xfc00;
-    above16 = (mem_size > 16384) ? ((mem_size - 16384) / 64) : 0;
-    machine_at_oriel_cmos(0x15, 0x80);
-    machine_at_oriel_cmos(0x16, 0x02);
-    machine_at_oriel_cmos(0x17, extended & 0xff);
-    machine_at_oriel_cmos(0x18, extended >> 8);
-    machine_at_oriel_cmos(0x30, extended & 0xff);
-    machine_at_oriel_cmos(0x31, extended >> 8);
-    machine_at_oriel_cmos(0x34, above16 & 0xff);
-    machine_at_oriel_cmos(0x35, above16 >> 8);
-    /* The floppy drives, then the boot order: A:, then C:, then a CD; any floppy boots. */
-    machine_at_oriel_cmos(0x10, (machine_at_oriel_floppy(0) << 4) | machine_at_oriel_floppy(1));
-    machine_at_oriel_cmos(0x3d, 0x21);
-    machine_at_oriel_cmos(0x38, 0x31);
 
     return ret;
 }

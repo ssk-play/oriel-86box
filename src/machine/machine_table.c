@@ -8524,7 +8524,7 @@ const machine_t machines[] = {
         .aliases                  = { "Micronics 09-00021 (Phoenix BIOS)", "" }
     },
     {
-        .name              = "[ISA] Oriel 386 (SeaBIOS)",
+        .name              = "[ISA] Oriel 386",
         .internal_name     = "oriel386",
         .type              = MACHINE_TYPE_386DX,
         .chipset           = MACHINE_CHIPSET_DISCRETE,
@@ -8544,7 +8544,7 @@ const machine_t machines[] = {
             .max_multi   = 0
         },
         .bus_flags = MACHINE_AT,
-        .flags     = MACHINE_PS2_KBC, /* SeaBIOS sets the keyboard controller up as a PS/2 one */
+        .flags     = MACHINE_FLAGS_NONE,
         .ram       = {
             .min  = 1024,
             .max  = 32768,
@@ -8554,9 +8554,9 @@ const machine_t machines[] = {
         .jumpered_ecp_dma         = 0,
         .default_jumpered_ecp_dma = -1,
         .kbc_device               = &kbc_at_device,
-        .kbc_params               = KBC_VEN_AMI | 0x00004600,
+        .kbc_params               = KBC_VEN_AMI | 0x00004800,
         .nvr_device               = &nvr_at_device,
-        .nvr_params               = NVR_AT_ZERO_DEFAULT,
+        .nvr_params               = NVR_AT,
         .sio_device               = NULL,
         .sio_params               = 0x00000000,
         .kbc_p1                   = 0x000004f0,
@@ -8571,7 +8571,7 @@ const machine_t machines[] = {
         .aliases                  = { "" }
     },
     {
-        .name              = "[ISA] Oriel 486 (SeaBIOS)",
+        .name              = "[ISA] Oriel 486",
         .internal_name     = "oriel486",
         .type              = MACHINE_TYPE_SOCKET1,
         .chipset           = MACHINE_CHIPSET_DISCRETE,
@@ -8591,7 +8591,7 @@ const machine_t machines[] = {
             .max_multi   = 0
         },
         .bus_flags = MACHINE_AT,
-        .flags     = MACHINE_PS2_KBC, /* SeaBIOS sets the keyboard controller up as a PS/2 one */
+        .flags     = MACHINE_FLAGS_NONE,
         .ram       = {
             .min  = 1024,
             .max  = 65536,
@@ -8601,9 +8601,9 @@ const machine_t machines[] = {
         .jumpered_ecp_dma         = 0,
         .default_jumpered_ecp_dma = -1,
         .kbc_device               = &kbc_at_device,
-        .kbc_params               = KBC_VEN_AMI | 0x00004600,
+        .kbc_params               = KBC_VEN_AMI | 0x00004800,
         .nvr_device               = &nvr_at_device,
-        .nvr_params               = NVR_AT_ZERO_DEFAULT,
+        .nvr_params               = NVR_AT,
         .sio_device               = NULL,
         .sio_params               = 0x00000000,
         .kbc_p1                   = 0x000004f0,
