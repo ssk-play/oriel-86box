@@ -151,6 +151,23 @@ machine_at_ibm_common_init(const machine_t *model)
         device_add(&fdc_at_device);
 }
 
+/* Oriel's 286: a plain AT board running Oriel's own BIOS (engine/86box/orielbios: Sergey Kiselev's 8088 BIOS
+   with what an AT adds), which takes the machine from the CMOS: Oriel writes it before every start. */
+int
+machine_at_oriel286_init(const machine_t *model)
+{
+    int ret;
+
+    ret = bios_load_linear("roms/machines/oriel/at286.bin", 0x000f0000, 65536, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    machine_at_ibm_common_init(model);
+
+    return ret;
+}
+
 int
 machine_at_ibmat_init(const machine_t *model)
 {
