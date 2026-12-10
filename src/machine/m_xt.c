@@ -1285,6 +1285,25 @@ machine_xt_glabios_init(const machine_t *model)
     return ret;
 }
 
+/* Oriel's XT: the generic XT board running Oriel's own BIOS (engine/86box/orielbios: Sergey Kiselev's
+   8088 BIOS, built for an IBM PC/XT), 16 KB at FC000. */
+int
+machine_xt_orielxt_init(const machine_t *model)
+{
+    int ret;
+
+    ret = bios_load_linear("roms/machines/oriel/xt.bin", 0x000fc000, 16384, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    device_add(&kbc_xt_device);
+
+    machine_xt_common_init(model, 0);
+
+    return ret;
+}
+
 int
 machine_xt_top88_init(const machine_t *model)
 {
