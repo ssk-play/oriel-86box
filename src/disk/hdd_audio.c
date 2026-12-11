@@ -659,6 +659,9 @@ hdd_audio_get_drive_spindle_state(int hdd_index)
     return state->spindle_state;
 }
 
+static void hdd_audio_mix_spindle_loop_int16(hdd_audio_drive_state_t *state, hdd_audio_samples_t *samples,
+                                             int16_t *buffer, int frames_in_buffer);
+
 /* Helper: Mix spindle start sound into int16 buffer */
 static void
 hdd_audio_mix_spindle_start_int16(hdd_audio_drive_state_t *state, hdd_audio_samples_t *samples,
@@ -671,7 +674,8 @@ hdd_audio_mix_spindle_start_int16(hdd_audio_drive_state_t *state, hdd_audio_samp
     }
     
     float start_volume = samples->spindle_start_volume;
-    for (int i = 0; i < frames_in_buffer && state->spindle_transition_pos < samples->spindle_start_samples; i++) {
+    int   i            = 0;
+    for (; i < frames_in_buffer && state->spindle_transition_pos < samples->spindle_start_samples; i++) {
         int32_t left = buffer[i * 2] + (int32_t)(samples->spindle_start_buffer[state->spindle_transition_pos * 2] * start_volume);
         int32_t right = buffer[i * 2 + 1] + (int32_t)(samples->spindle_start_buffer[state->spindle_transition_pos * 2 + 1] * start_volume);
         if (left > 32767) left = 32767;
@@ -687,6 +691,10 @@ hdd_audio_mix_spindle_start_int16(hdd_audio_drive_state_t *state, hdd_audio_samp
         state->spindle_state = HDD_SPINDLE_RUNNING;
         state->spindle_pos = 0;
         hdd_audio_log("HDD Audio: Drive %d spinup complete, now running\n", state->hdd_index);
+        /* Oriel: the loop goes on from the very next frame, not from the next block, so that no silence
+           falls between the spin-up and the running sound. */
+        if (i < frames_in_buffer)
+            hdd_audio_mix_spindle_loop_int16(state, samples, buffer + (i * 2), frames_in_buffer - i);
     }
 }
 
