@@ -191,6 +191,16 @@ hercules_in(uint16_t addr, void *priv)
                 ret |= 0x08;
             break;
 
+        case 0x03da:
+            /* Oriel: the CGA status port, read only. A Hercules card does not
+               decode it, but games written for CGA wait on its retrace bits
+               whatever card they draw on (Golden Axe calibrates the joystick
+               once a frame), and an empty port's FF never changes. The bits
+               mean the same here: 1 = outside the picture, 8 = vertical
+               retrace. Nothing else answers 3DA beside this card. */
+            ret = 0xf0 | (dev->status & 0x09);
+            break;
+
         default:
             break;
     }
@@ -589,6 +599,11 @@ hercules_init(UNUSED(const device_t *info))
     io_sethandler(0x03b0, 0x0010,
                   hercules_in, NULL, NULL,
                   hercules_out, NULL, NULL,
+                  dev);
+    /* Oriel: read only, see hercules_in. */
+    io_sethandler(0x03da, 0x0001,
+                  hercules_in, NULL, NULL,
+                  NULL, NULL, NULL,
                   dev);
 
     for (uint16_t c = 0; c < 256; c++) {
