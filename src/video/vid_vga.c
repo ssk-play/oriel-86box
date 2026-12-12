@@ -286,6 +286,30 @@ vga_oriel_available(void)
     return rom_present("roms/video/oriel/vgabios.bin");
 }
 
+/* Oriel: the same VGA with Oriel DOS VGA BIOS (the LGPL VGABios made to run on an 8088, 32 KB), for the
+   XT and the 286, where SeaVGABIOS cannot run. */
+static void *
+vga_oriel16_init(const device_t *info)
+{
+    vga_t *vga = calloc(1, sizeof(vga_t));
+
+    rom_init(&vga->bios_rom, "roms/video/oriel/vga16.bin", 0xc0000, 0x8000, 0x7fff, 0, MEM_MAPPING_EXTERNAL);
+
+    video_inform(VIDEO_FLAG_TYPE_SPECIAL, &timing_vga);
+
+    vga_init(info, vga, 0);
+
+    io_sethandler(0x03a0, 0x0040, vga_in, NULL, NULL, vga_out, NULL, NULL, vga);
+
+    return vga;
+}
+
+static int
+vga_oriel16_available(void)
+{
+    return rom_present("roms/video/oriel/vga16.bin");
+}
+
 /*PS/1 uses a standard VGA controller, but with no option ROM*/
 void *
 ps1vga_init(const device_t *info)
@@ -359,6 +383,20 @@ const device_t oriel_vga_device = {
     .close         = vga_close,
     .reset         = NULL,
     .available     = vga_oriel_available,
+    .speed_changed = vga_speed_changed,
+    .force_redraw  = vga_force_redraw,
+    .config        = NULL
+};
+
+const device_t oriel_vga16_device = {
+    .name          = "VGA (Oriel DOS VGA BIOS)",
+    .internal_name = "oriel_vga16",
+    .flags         = DEVICE_ISA,
+    .local         = 0,
+    .init          = vga_oriel16_init,
+    .close         = vga_close,
+    .reset         = NULL,
+    .available     = vga_oriel16_available,
     .speed_changed = vga_speed_changed,
     .force_redraw  = vga_force_redraw,
     .config        = NULL

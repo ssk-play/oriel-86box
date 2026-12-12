@@ -682,6 +682,7 @@ extern const device_t tvga9000b_device;
 /* IBM VGA */
 extern const device_t vga_device;
 extern const device_t oriel_vga_device;
+extern const device_t oriel_vga16_device;
 extern const device_t ps1vga_device;
 extern const device_t ps1vga_mca_device;
 
