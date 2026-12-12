@@ -2678,6 +2678,13 @@ handle_request(char *line)
         /* The sound backend reads it for every block it plays. */
         sound_muted = !strcmp(argv[1], "on");
         respond_ok_time();
+    } else if (!strcmp(argv[0], "gain") && (argc == 2)) {
+        /* How loud everything is, in decibels over the standard (the settings' sound_gain): read, like the
+           mute, for every block the sound backend plays. */
+        int gain = atoi(argv[1]);
+
+        sound_gain = (gain < -100) ? -100 : ((gain > 0) ? 0 : gain);
+        respond_ok_time();
     } else if (!strcmp(argv[0], "fddsound") && (argc == 2) && (!strcmp(argv[1], "on") || !strcmp(argv[1], "off"))) {
         /* The floppy drives' sounds: read every time a motor or a head moves. */
         fdd_sounds_enabled = !strcmp(argv[1], "on");
